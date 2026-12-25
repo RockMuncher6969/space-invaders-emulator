@@ -31,7 +31,7 @@ int check_parity(uint8_t num) {
     return count % 2 == 0;
 }
 
-int read_pc(uint8_t* memory, uint16_t* pc, registers_t* registers, status_t* status) {
+int read_pc(uint8_t* memory, uint16_t* pc, registers_t* reg, status_t* status) {
     uint8_t opcode = memory[*pc];
     switch(opcode) {
         case 0x00:
@@ -39,74 +39,119 @@ int read_pc(uint8_t* memory, uint16_t* pc, registers_t* registers, status_t* sta
             return 4;
         
         case 0x01:
-            registers->C = memory[*pc + 1];
-            registers->B = memory[*pc + 2];
+            reg->C = memory[*pc + 1];
+            reg->B = memory[*pc + 2];
             *pc += 3;
             return 10;
         
         case 0x02: {
-            uint16_t bc = registers->B << 8 | registers->C;
-            memory[bc] = registers->A;
+            uint16_t bc = reg->B << 8 | reg->C;
+            memory[bc] = reg->A;
             *pc += 1;
             return 7;
         }
         
         case 0x03: {
-                uint16_t bc = (registers->B << 8 | registers->C) + 1;
-                registers->B = bc >> 8;
-                registers->C = bc & 0xFF;
-                *pc += 1;
-                return 5;
-            }
+            uint16_t bc = (reg->B << 8 | reg->C) + 1;
+            reg->B = bc >> 8;
+            reg->C = bc & 0xFF;
+            *pc += 1;
+            return 5;
+        }
         
         case 0x04:
-            registers->B += 1;
-            status->S = (registers->B & 0x80) != 0;
-            status->Z = registers->B == 0;
-            status->A = (registers->B & 0x0F) == 0;
-            status->P = check_parity(registers->B);
+            reg->B += 1;
+            status->S = (reg->B & 0x80) != 0;
+            status->Z = reg->B == 0;
+            status->A = (reg->B & 0x0F) == 0;
+            status->P = check_parity(reg->B);
             *pc += 1;
             return 5;
         
         case 0x05:
-            registers->B -= 1;
-            status->S = (registers->B & 0x80) != 0;
-            status->Z = registers->B == 0;
-            status->A = (registers->B & 0x0F) == 0;
-            status->P = check_parity(registers->B);
+            reg->B -= 1;
+            status->S = (reg->B & 0x80) != 0;
+            status->Z = reg->B == 0;
+            status->A = (reg->B & 0x0F) != 0x0F;
+            status->P = check_parity(reg->B);
             *pc += 1;
-            break;
+            return 5;
 
         case 0x06:
-            break;
+            reg->B = memory[*pc + 1];
+            *pc += 2;
+            return 7;
 
-        case 0x07:
-            break;
+        case 0x07: {
+            uint8_t carry = (reg->A >> 7);
+            reg->A <<= 1;
+            reg->A |= carry;
+            status->C = carry;
+            *pc += 1;
+            return 4;
+        }
         
         case 0x08:
-            break;
+            *pc += 1;
+            return 4;
         
-        case 0x09:
-            break;
+        case 0x09: {
+            uint16_t bc = (reg->B << 8) | reg->C;
+            uint16_t hl = (reg->H << 8) | reg->L;
+            uint32_t total = bc + hl;
+            reg->H = total >> 8;
+            reg->L = total & 0xFF;
+            status->C = total > 0xFFFF;
+            *pc += 1;
+            return 10;
+        }
         
-        case 0x0A:
-            break;
+        case 0x0A: {
+            uint16_t location = (reg->B << 8) | reg->C;
+            reg->A = memory[location];
+            *pc += 1;
+            return 7;
+        }
         
-        case 0x0B:
-            break;
+        case 0x0B: {
+            uint16_t bc = ((reg->B << 8) | reg->C) - 1;
+            reg->B = bc >> 8;
+            reg->C = bc & 0xFF;
+            *pc += 1;
+            return 5;
+        }
         
         case 0x0C:
-            break;
+            reg->C += 1;   
+            status->S = (reg->C & 0x80) != 0;
+            status->Z = reg->C == 0;
+            status->A = (reg->C & 0x0F) == 0;
+            status->P = check_parity(reg->C);
+            *pc += 1;
+            return 5;
         
         case 0x0D:
-            break;
+            reg->C -= 1;
+            status->S = (reg->C & 0x80) != 0;
+            status->Z = reg->C == 0;
+            status->A = (reg->C & 0x0F) != 0x0F;
+            status->P = check_parity(reg->C);
+            *pc += 1;
+            return 5;
         
         case 0x0E:
-            break;
+            reg->C = memory[*pc + 1];
+            *pc += 2;
+            return 7;
         
-        case 0x0F:
-            break;
-            
+        case 0x0F: {
+            uint8_t carry = reg->A & 0x01;
+            reg->A >>= 1;
+            reg->A |= carry << 7;
+            status->C = carry;
+            *pc += 1;
+            return 4;
+        }
     }
 }
 
@@ -132,7 +177,7 @@ int main(void) {
     }
 
     uint8_t memory[UINT16_MAX + 1] = {0};
-    registers_t registers = {0};
+    registers_t reg = {0};
     uint16_t pc = 0;
     uint16_t sp = 0;
     status_t status = {0};
@@ -204,7 +249,7 @@ int main(void) {
         if (refresh >= 1.0f/60.0f) {
             uint32_t cycles = 0;
             while (cycles < clock_speed / 60.0f) {
-                cycles += read_pc(memory, &pc, &registers, &status);
+                cycles += read_pc(memory, &pc, &reg, &status);
             }
 
             refresh -= 1.0f/60.0f;
