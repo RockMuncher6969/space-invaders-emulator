@@ -38,6 +38,14 @@ static void inr(uint8_t* value, status_t* status) {
     status->P = check_parity(*value);
 }
 
+static void dcr(uint8_t* value, status_t* status) {
+    *value -= 1;
+    status->S = (*value & 0x80) != 0;
+    status->Z = *value == 0;
+    status->A = (*value & 0x0F) != 0x0F;
+    status->P = check_parity(*value);
+}
+
 int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, status_t* status) {
     uint8_t opcode = memory[*pc];
     switch(opcode) {
@@ -169,30 +177,88 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             return 5;
         case 0x34: { //INR M
             uint16_t addr = (reg->H << 8) | reg->L;
-            uint8_t result = mem_read(memory, addr) + 1;
+            uint8_t result = mem_read(memory, addr);
+            inr(&result, status);
             mem_write(memory, addr, result);
-            status->S = (result & 0x80) != 0;
-            status->Z = result == 0;
-            status->A = (result & 0x0F) == 0;
-            status->P = check_parity(result);
             *pc += 1;
             return 10;
         }
         
 
-        case 0x05:
-            reg->B -= 1;
-            status->S = (reg->B & 0x80) != 0;
-            status->Z = reg->B == 0;
-            status->A = (reg->B & 0x0F) != 0x0F;
-            status->P = check_parity(reg->B);
+        //DCR opcodes
+        case 0x3D: //DCR A
+            dcr(&reg->A, status);
             *pc += 1;
             return 5;
+        case 0x05: //DCR B
+            dcr(&reg->B, status);
+            *pc += 1;
+            return 5;
+        case 0x0D: //DCR C
+            dcr(&reg->C, status);
+            *pc += 1;
+            return 5;
+        case 0x15: //DCR D
+            dcr(&reg->D, status);
+            *pc += 1;
+            return 5;
+        case 0x1D: //DCR E
+            dcr(&reg->E, status);
+            *pc += 1;
+            return 5;
+        case 0x25: //DCR H
+            dcr(&reg->H, status);
+            *pc += 1;
+            return 5;
+        case 0x2D: //DCR L
+            dcr(&reg->L, status);
+            *pc += 1;
+            return 5;
+        case 0x35: { //DCR M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            uint8_t result = mem_read(memory, addr);
+            dcr(&result, status);
+            mem_write(memory, addr, result);
+            *pc += 1;
+            return 10;
+        }
 
-        case 0x06:
+
+        //MVI opcodes
+        case 0x3E: //MVI A
+            reg->A = memory[*pc + 1];
+            *pc += 2;
+            return 7;
+        case 0x06: //MVI B
             reg->B = memory[*pc + 1];
             *pc += 2;
             return 7;
+        case 0x0E: //MVI C
+            reg->C = memory[*pc + 1];
+            *pc += 2;
+            return 7;
+        case 0x16: //MVI D
+            reg->D = memory[*pc + 1];
+            *pc += 2;
+            return 7;
+        case 0x1E: //MVI E
+            reg->E = memory[*pc + 1];
+            *pc += 2;
+            return 7;
+        case 0x26: //MVI H
+            reg->H = memory[*pc + 1];
+            *pc += 2;
+            return 7;
+        case 0x2E: //MVI L
+            reg->L = memory[*pc + 1];
+            *pc += 2;
+            return 7;
+        case 0x36: { //MVI M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            mem_write(memory, addr, memory[*pc + 1]);
+            *pc += 2;
+            return 10;
+        }
 
         case 0x07: {
             uint8_t carry = (reg->A >> 7);
@@ -229,19 +295,6 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             return 5;
         }
         
-        case 0x0D:
-            reg->C -= 1;
-            status->S = (reg->C & 0x80) != 0;
-            status->Z = reg->C == 0;
-            status->A = (reg->C & 0x0F) != 0x0F;
-            status->P = check_parity(reg->C);
-            *pc += 1;
-            return 5;
-        
-        case 0x0E:
-            reg->C = memory[*pc + 1];
-            *pc += 2;
-            return 7;
         
         case 0x0F: {
             uint8_t carry = reg->A & 0x01;
