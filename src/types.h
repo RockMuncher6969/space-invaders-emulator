@@ -1,0 +1,20 @@
+#pragma once
+#include <stdint.h>
+
+typedef struct registers_s {
+    uint8_t A;
+    uint8_t B;
+    uint8_t C;
+    uint8_t D;
+    uint8_t E;
+    uint8_t H;
+    uint8_t L;
+} registers_t;
+
+typedef struct status_s {
+    uint8_t Z;
+    uint8_t S;
+    uint8_t A;
+    uint8_t P;
+    uint8_t C;
+} status_t;
