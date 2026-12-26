@@ -59,6 +59,74 @@ static int mov_m(uint8_t* memory, uint8_t src, registers_t* reg, uint16_t* pc) {
     return 7;
 }
 
+static int add(uint8_t value, uint8_t carry, uint16_t* pc, registers_t* reg, status_t* status) {
+    uint16_t result = reg->A + value + carry;
+    status->A = ((reg->A & 0x0F) + (value & 0x0F) + carry) > 0x0F;
+    status->C = result > 0xFF;
+    reg->A = result & 0xFF;
+    status->S = (reg->A & 0x80) != 0;
+    status->Z = reg->A == 0;
+    status->P = check_parity(reg->A);
+    *pc += 1;
+    return 4;
+}
+
+static int sub(uint8_t value, uint8_t borrow, uint16_t* pc, registers_t* reg, status_t* status) {
+    uint16_t result = reg->A - value - borrow;
+    status->A = (reg->A & 0x0F) >= (value & 0x0F) + borrow;
+    status->C = result > reg->A;
+    reg->A = result & 0xFF;
+    status->S = (reg->A & 0x80) != 0;
+    status->Z = reg->A == 0;
+    status->P = check_parity(reg->A);
+    *pc += 1;
+    return 4;
+}
+
+static int ana(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+    status->A = ((reg->A | value) & 0x08) != 0;
+    reg->A &= value;
+    status->S = (reg->A & 0x80) != 0;
+    status->Z = reg->A == 0;
+    status->P = check_parity(reg->A);
+    status->C = 0;
+    *pc += 1;
+    return 4;
+}
+
+static int xra(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+    reg->A ^= value;
+    status->S = (reg->A & 0x80) != 0;
+    status->Z = reg->A == 0;
+    status->P = check_parity(reg->A);
+    status->C = 0;
+    status->A = 0;
+    *pc += 1;
+    return 4;
+}
+
+static int ora(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+    reg->A |= value;
+    status->S = (reg->A & 0x80) != 0;
+    status->Z = reg->A == 0;
+    status->P = check_parity(reg->A);
+    status->C = 0;
+    status->A = 0;
+    *pc += 1;
+    return 4;
+}
+
+static int cmp(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+    uint8_t comparison = reg->A - value;
+    status->S = (comparison & 0x80) != 0;
+    status->Z = comparison == 0;
+    status->A = (reg->A & 0x0F) >= (value & 0x0F);
+    status->P = check_parity(comparison);
+    status->C = reg->A < value;
+    *pc += 1;
+    return 4;
+}
+
 int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, status_t* status) {
     if (status->halted == 1) { return 4; }
 
@@ -584,6 +652,125 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             status->halted = 1;
             *pc += 1;
             return 7;
+
+        
+        //ADD opcodes
+        case 0x87: return add(reg->A, 0, pc, reg, status); //ADD A
+        case 0x80: return add(reg->B, 0, pc, reg, status); //ADD B
+        case 0x81: return add(reg->C, 0, pc, reg, status); //ADD C
+        case 0x82: return add(reg->D, 0, pc, reg, status); //ADD D
+        case 0x83: return add(reg->E, 0, pc, reg, status); //ADD E
+        case 0x84: return add(reg->H, 0, pc, reg, status); //ADD H
+        case 0x85: return add(reg->L, 0, pc, reg, status); //ADD L
+        case 0x86: { //ADD M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            add(mem_read(memory, addr), 0, pc, reg, status);
+            return 7;
+        }
+
+        
+        //ADC opcodes
+        case 0x8F: return add(reg->A, status->C, pc, reg, status); //ADC A
+        case 0x88: return add(reg->B, status->C, pc, reg, status); //ADC B
+        case 0x89: return add(reg->C, status->C, pc, reg, status); //ADC C
+        case 0x8A: return add(reg->D, status->C, pc, reg, status); //ADC D
+        case 0x8B: return add(reg->E, status->C, pc, reg, status); //ADC E
+        case 0x8C: return add(reg->H, status->C, pc, reg, status); //ADC H
+        case 0x8D: return add(reg->L, status->C, pc, reg, status); //ADC L
+        case 0x8E: { //ADC M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            add(mem_read(memory, addr), status->C, pc, reg, status);
+            return 7;
+        }
+
+
+        //SUB opcodes
+        case 0x97: return sub(reg->A, 0, pc, reg, status); //SUB A
+        case 0x90: return sub(reg->B, 0, pc, reg, status); //SUB B
+        case 0x91: return sub(reg->C, 0, pc, reg, status); //SUB C
+        case 0x92: return sub(reg->D, 0, pc, reg, status); //SUB D
+        case 0x93: return sub(reg->E, 0, pc, reg, status); //SUB E
+        case 0x94: return sub(reg->H, 0, pc, reg, status); //SUB H
+        case 0x95: return sub(reg->L, 0, pc, reg, status); //SUB L
+        case 0x96: { //SUB M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            sub(mem_read(memory, addr), 0, pc, reg, status);
+            return 7;
+        }
+
+        //SBB opcodes
+        case 0x9F: return sub(reg->A, status->C, pc, reg, status); //SBB A
+        case 0x98: return sub(reg->B, status->C, pc, reg, status); //SBB B
+        case 0x99: return sub(reg->C, status->C, pc, reg, status); //SBB C
+        case 0x9A: return sub(reg->D, status->C, pc, reg, status); //SBB D
+        case 0x9B: return sub(reg->E, status->C, pc, reg, status); //SBB E
+        case 0x9C: return sub(reg->H, status->C, pc, reg, status); //SBB H
+        case 0x9D: return sub(reg->L, status->C, pc, reg, status); //SBB L
+        case 0x9E: { //SBB M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            sub(mem_read(memory, addr), status->C, pc, reg, status);
+            return 7;
+        }
+
+
+        //ANA opcodes
+        case 0xA7: return ana(reg->A, status, reg, pc); //ANA A
+        case 0xA0: return ana(reg->B, status, reg, pc); //ANA B
+        case 0xA1: return ana(reg->C, status, reg, pc); //ANA C
+        case 0xA2: return ana(reg->D, status, reg, pc); //ANA D
+        case 0xA3: return ana(reg->E, status, reg, pc); //ANA E
+        case 0xA4: return ana(reg->H, status, reg, pc); //ANA H
+        case 0xA5: return ana(reg->L, status, reg, pc); //ANA L
+        case 0xA6: { //ANA M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            ana(mem_read(memory, addr), status, reg, pc);
+            return 7;
+        }
+
+
+        //XRA opcodes
+        case 0xAF: return xra(reg->A, status, reg, pc); //XRA A
+        case 0xA8: return xra(reg->B, status, reg, pc); //XRA B
+        case 0xA9: return xra(reg->C, status, reg, pc); //XRA C
+        case 0xAA: return xra(reg->D, status, reg, pc); //XRA D
+        case 0xAB: return xra(reg->E, status, reg, pc); //XRA E
+        case 0xAC: return xra(reg->H, status, reg, pc); //XRA H
+        case 0xAD: return xra(reg->L, status, reg, pc); //XRA L
+        case 0xAE: { //XRA M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            xra(mem_read(memory, addr), status, reg, pc);
+            return 7;
+        }
+
+
+        //ORA opcodes
+        case 0xB7: return ora(reg->A, status, reg, pc); //ORA A
+        case 0xB0: return ora(reg->B, status, reg, pc); //ORA B
+        case 0xB1: return ora(reg->C, status, reg, pc); //ORA C
+        case 0xB2: return ora(reg->D, status, reg, pc); //ORA D
+        case 0xB3: return ora(reg->E, status, reg, pc); //ORA E
+        case 0xB4: return ora(reg->H, status, reg, pc); //ORA H
+        case 0xB5: return ora(reg->L, status, reg, pc); //ORA L
+        case 0xB6: { //ORA M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            ora(mem_read(memory, addr), status, reg, pc);
+            return 7;
+        }
+
+
+        //CMP opcodes
+        case 0xBF: return cmp(reg->A, status, reg, pc); //CMP A
+        case 0xB8: return cmp(reg->B, status, reg, pc); //CMP B
+        case 0xB9: return cmp(reg->C, status, reg, pc); //CMP C
+        case 0xBA: return cmp(reg->D, status, reg, pc); //CMP D
+        case 0xBB: return cmp(reg->E, status, reg, pc); //CMP E
+        case 0xBC: return cmp(reg->H, status, reg, pc); //CMP H
+        case 0xBD: return cmp(reg->L, status, reg, pc); //CMP L
+        case 0xBE: { //CMP M
+            uint16_t addr = (reg->H << 8) | reg->L;
+            cmp(mem_read(memory, addr), status, reg, pc);
+            return 7;
+        }
 
         default:
             printf("Unimplemented opcode %02X at %04X\n", opcode, *pc);
