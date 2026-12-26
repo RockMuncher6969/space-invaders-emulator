@@ -260,6 +260,8 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             return 10;
         }
 
+
+        //RLC opcodes
         case 0x07: {
             uint8_t carry = (reg->A >> 7);
             reg->A <<= 1;
@@ -268,8 +270,53 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             *pc += 1;
             return 4;
         }
+
+
+        //RAL opcodes
+        case 0x17: {
+            uint8_t hold = status->C;
+            status->C = reg->A >> 7;
+            reg->A <<= 1;
+            reg->A |= hold;
+            *pc += 1;
+            return 4;
+        }
+
+
+        //DAA opcodes
+        case 0x27: {
+            uint8_t low = reg->A & 0x0F;
+            uint8_t overflow = 0;
+            if (low > 9 || status->A == 1) { 
+                overflow = reg->A > 0xF9;
+                reg->A += 6;
+            }
+            status->A = low > 9;
+
+            uint8_t high = reg->A >> 4;
+            if (high > 9 || status->C == 1 || overflow) {
+                reg->A += 0x60;
+                status->C = 1;
+            }
+
+            status->S = (reg->A & 0x80) != 0;
+            status->Z = reg->A == 0;
+            status->P = check_parity(reg->A);
+
+            *pc += 1;
+            return 4;
+        }
+
+
+        //STC opcodes
+        case 0x37:
+            status->C = 1;
+            *pc += 1;
+            return 4;
+
         
-        case 0x09: {
+        //DAD opcodes
+        case 0x09: { //DAD B
             uint16_t bc = (reg->B << 8) | reg->C;
             uint16_t hl = (reg->H << 8) | reg->L;
             uint32_t total = bc + hl;
@@ -279,23 +326,100 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             *pc += 1;
             return 10;
         }
+        case 0x19: { //DAD D
+            uint16_t de = (reg->D << 8) | reg->E;
+            uint16_t hl = (reg->H << 8) | reg->L;
+            uint32_t total = de + hl;
+            reg->H = total >> 8;
+            reg->L = total & 0xFF;
+            status->C = total > 0xFFFF;
+            *pc += 1;
+            return 10;
+        }
+        case 0x29: { //DAD H
+            uint16_t hl = (reg->H << 8) | reg->L;
+            uint32_t total = hl + hl;
+            reg->H = total >> 8;
+            reg->L = total & 0xFF;
+            status->C = total > 0xFFFF;
+            *pc += 1;
+            return 10;
+        }
+        case 0x39: { //DAD SP
+            uint16_t hl = (reg->H << 8) | reg->L;
+            uint32_t total = *sp + hl;
+            reg->H = total >> 8;
+            reg->L = total & 0xFF;
+            status->C = total > 0xFFFF;
+            *pc += 1;
+            return 10;
+        }
         
-        case 0x0A: {
+
+        //LDAX opcodes
+        case 0x0A: { //LDAX B
             uint16_t location = (reg->B << 8) | reg->C;
             reg->A = mem_read(memory, location);
             *pc += 1;
             return 7;
         }
+        case 0x1A: { //LDAX D
+            uint16_t location = (reg->D << 8) | reg->E;
+            reg->A = mem_read(memory, location);
+            *pc += 1;
+            return 7;
+        }
+
+
+        //LHLD opcodes
+        case 0x2A: {
+            uint16_t addr = fetch_16(memory, *pc);
+            reg->L = mem_read(memory, addr);
+            reg->H = mem_read(memory, addr + 1);
+            *pc += 3;
+            return 16;
+        }
+
+
+        //LDA opcodes
+        case 0x3A: {
+            uint16_t addr = fetch_16(memory, *pc);
+            reg->A = mem_read(memory, addr);
+            *pc += 3;
+            return 13;
+        }
+
         
-        case 0x0B: {
+        //DCX opcodes
+        case 0x0B: { //DCX B
             uint16_t bc = ((reg->B << 8) | reg->C) - 1;
             reg->B = bc >> 8;
             reg->C = bc & 0xFF;
             *pc += 1;
             return 5;
         }
+        case 0x1B: { //DCX D
+            uint16_t de = ((reg->D << 8) | reg->E) - 1;
+            reg->D = de >> 8;
+            reg->E = de & 0xFF;
+            *pc += 1;
+            return 5;
+        }
+        case 0x2B: { //DCX H
+            uint16_t hl = ((reg->H << 8) | reg->L) - 1;
+            reg->H = hl >> 8;
+            reg->L = hl & 0xFF;
+            *pc += 1;
+            return 5;
+        }
+        case 0x3B: { //DCX SP
+            *sp -= 1;
+            *pc += 1;
+            return 5;
+        }
         
         
+        //RRC opcodes
         case 0x0F: {
             uint8_t carry = reg->A & 0x01;
             reg->A >>= 1;
@@ -304,6 +428,32 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             *pc += 1;
             return 4;
         }
+
+
+        //RAR opcodes
+        case 0x1F: {
+            uint8_t hold = reg->A & 0x01;
+            reg->A >>= 1;
+            reg->A |= status->C << 7;
+            status->C = hold;
+            *pc += 1;
+            return 4;
+        }
+
+
+        //CMA opcodes
+        case 0x2f:
+            reg->A = ~reg->A;
+            *pc += 1;
+            return 4;
+        
+
+        //CMC opcodes
+        case 0x3f:
+            status->C = !status->C;
+            *pc += 1;
+            return 4;
+
 
         default:
             printf("Unimplemented opcode %02X at %04X\n", opcode, *pc);
