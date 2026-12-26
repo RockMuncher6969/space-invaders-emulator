@@ -17,4 +17,5 @@ typedef struct status_s {
     uint8_t A;
     uint8_t P;
     uint8_t C;
+    uint8_t halted;
 } status_t;
