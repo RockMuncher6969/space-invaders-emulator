@@ -102,7 +102,7 @@ int main(void) {
         if (refresh >= 1.0f/60.0f) {
             uint32_t cycles = 0;
             while (cycles < clock_speed / 60.0f) {
-                cycles += read_pc(memory, &pc, &sp, &reg, &status);
+                cycles += read_pc(memory, &pc, &sp, &reg, &status, &ports);
             }
 
             refresh -= 1.0f/60.0f;
