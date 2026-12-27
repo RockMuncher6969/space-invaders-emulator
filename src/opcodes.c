@@ -187,7 +187,7 @@ static int sub(uint8_t value, uint8_t borrow, uint16_t* pc, registers_t* reg, st
  * @param pc The program counter
  * @return int: The number of clock cycles
  */
-static int ana(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+static int and(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     status->A = ((reg->A | value) & 0x08) != 0;
     reg->A &= value;
     status->S = (reg->A & 0x80) != 0;
@@ -206,7 +206,7 @@ static int ana(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
  * @param pc The program counter
  * @return int: The number of clock cycles
  */
-static int xra(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+static int xor(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     reg->A ^= value;
     status->S = (reg->A & 0x80) != 0;
     status->Z = reg->A == 0;
@@ -225,7 +225,7 @@ static int xra(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
  * @param pc The program counter
  * @return int: The number of clock cycles
  */
-static int ora(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
+static int or(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     reg->A |= value;
     status->S = (reg->A & 0x80) != 0;
     status->Z = reg->A == 0;
@@ -262,9 +262,10 @@ static int cmp(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
  * @param sp The stack pointer
  * @param reg The list of registers
  * @param status The different flags and the halted variable
+ * @param ports The list of ports
  * @return int: The number of cycles an opcode takes
  */
-int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, status_t* status) {
+int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, status_t* status, port_t* ports) {
     if (status->halted == 1) { return 4; }
 
     uint8_t opcode = memory[*pc];
@@ -851,46 +852,46 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
 
 
         //ANA opcodes
-        case 0xA7: return ana(reg->A, status, reg, pc); //ANA A
-        case 0xA0: return ana(reg->B, status, reg, pc); //ANA B
-        case 0xA1: return ana(reg->C, status, reg, pc); //ANA C
-        case 0xA2: return ana(reg->D, status, reg, pc); //ANA D
-        case 0xA3: return ana(reg->E, status, reg, pc); //ANA E
-        case 0xA4: return ana(reg->H, status, reg, pc); //ANA H
-        case 0xA5: return ana(reg->L, status, reg, pc); //ANA L
+        case 0xA7: return and(reg->A, status, reg, pc); //ANA A
+        case 0xA0: return and(reg->B, status, reg, pc); //ANA B
+        case 0xA1: return and(reg->C, status, reg, pc); //ANA C
+        case 0xA2: return and(reg->D, status, reg, pc); //ANA D
+        case 0xA3: return and(reg->E, status, reg, pc); //ANA E
+        case 0xA4: return and(reg->H, status, reg, pc); //ANA H
+        case 0xA5: return and(reg->L, status, reg, pc); //ANA L
         case 0xA6: { //ANA M
             uint16_t addr = (reg->H << 8) | reg->L;
-            ana(mem_read(memory, addr), status, reg, pc);
+            and(mem_read(memory, addr), status, reg, pc);
             return 7;
         }
 
 
         //XRA opcodes
-        case 0xAF: return xra(reg->A, status, reg, pc); //XRA A
-        case 0xA8: return xra(reg->B, status, reg, pc); //XRA B
-        case 0xA9: return xra(reg->C, status, reg, pc); //XRA C
-        case 0xAA: return xra(reg->D, status, reg, pc); //XRA D
-        case 0xAB: return xra(reg->E, status, reg, pc); //XRA E
-        case 0xAC: return xra(reg->H, status, reg, pc); //XRA H
-        case 0xAD: return xra(reg->L, status, reg, pc); //XRA L
+        case 0xAF: return xor(reg->A, status, reg, pc); //XRA A
+        case 0xA8: return xor(reg->B, status, reg, pc); //XRA B
+        case 0xA9: return xor(reg->C, status, reg, pc); //XRA C
+        case 0xAA: return xor(reg->D, status, reg, pc); //XRA D
+        case 0xAB: return xor(reg->E, status, reg, pc); //XRA E
+        case 0xAC: return xor(reg->H, status, reg, pc); //XRA H
+        case 0xAD: return xor(reg->L, status, reg, pc); //XRA L
         case 0xAE: { //XRA M
             uint16_t addr = (reg->H << 8) | reg->L;
-            xra(mem_read(memory, addr), status, reg, pc);
+            xor(mem_read(memory, addr), status, reg, pc);
             return 7;
         }
 
 
         //ORA opcodes
-        case 0xB7: return ora(reg->A, status, reg, pc); //ORA A
-        case 0xB0: return ora(reg->B, status, reg, pc); //ORA B
-        case 0xB1: return ora(reg->C, status, reg, pc); //ORA C
-        case 0xB2: return ora(reg->D, status, reg, pc); //ORA D
-        case 0xB3: return ora(reg->E, status, reg, pc); //ORA E
-        case 0xB4: return ora(reg->H, status, reg, pc); //ORA H
-        case 0xB5: return ora(reg->L, status, reg, pc); //ORA L
+        case 0xB7: return or(reg->A, status, reg, pc); //ORA A
+        case 0xB0: return or(reg->B, status, reg, pc); //ORA B
+        case 0xB1: return or(reg->C, status, reg, pc); //ORA C
+        case 0xB2: return or(reg->D, status, reg, pc); //ORA D
+        case 0xB3: return or(reg->E, status, reg, pc); //ORA E
+        case 0xB4: return or(reg->H, status, reg, pc); //ORA H
+        case 0xB5: return or(reg->L, status, reg, pc); //ORA L
         case 0xB6: { //ORA M
             uint16_t addr = (reg->H << 8) | reg->L;
-            ora(mem_read(memory, addr), status, reg, pc);
+            or(mem_read(memory, addr), status, reg, pc);
             return 7;
         }
 
@@ -1033,8 +1034,370 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
         
         //OUT opcodes
         case 0xD3:
+            switch(mem_read(memory, *pc + 1)) {
+                case 0x02:
+                    ports->out2 = reg->A & 0x07;
+                    break;
+                
+                case 0x03:
+                    ports->out3 = reg->A;
+                    break;
+                
+                case 0x04:
+                    ports->out4 = (reg->A << 8) | (ports->out4 >> 8);
+                    break;
+                
+                case 0x05:
+                    ports->out5 = reg->A;
+                    break;
+            }
+            *pc += 2;
+            return 10;
+        
+        
+        //XTHL opcodes
+        case 0xE3: {
+            uint8_t hold_h = reg->H;
+            uint8_t hold_l = reg->L;
+
+            reg->L = mem_read(memory, *sp);
+            reg->H = mem_read(memory, *sp + 1);
+
+            mem_write(memory, *sp, hold_l);
+            mem_write(memory, *sp + 1, hold_h);
+
+            *pc += 1;
+            return 18;
+        }
+        
+        
+        //DI opcodes
+        case 0xF3:
+            status->interrupt = 0;
+            *pc += 1;
+            return 4;
 
 
+        //EI opcodes
+        case 0xFB:
+            status->interrupt = 1;
+            *pc += 1;
+            return 4;
+
+
+        //CNZ opcodes
+        case 0xC4:
+            if (status->Z == 0) {
+                push_16(memory, *pc + 3, sp);
+                *pc = fetch_16(memory, *pc);
+                return 17;
+            }
+            *pc += 3;
+            return 11;
+        
+
+        //CNC opcodes
+        case 0xD4:
+            if (status->C == 0) {
+                push_16(memory, *pc + 3, sp);
+                *pc = fetch_16(memory, *pc);
+                return 17;
+            }
+            *pc += 3;
+            return 11;
+        
+        //CPO opcodes
+        case 0xE4:
+            if (status->P == 0) {
+                push_16(memory, *pc + 3, sp);
+                *pc = fetch_16(memory, *pc);
+                return 17;
+            }
+            *pc += 3;
+            return 11;
+
+
+        //CP opcodes
+        case 0xF4:
+            if (status->S == 0) {
+                push_16(memory, *pc + 3, sp);
+                *pc = fetch_16(memory, *pc);
+                return 17;
+            }
+            *pc += 3;
+            return 11;
+        
+        
+        //PUSH opcodes
+        case 0xC5: { //PUSH B
+            uint16_t value = (reg->B << 8) | reg->C;
+            push_16(memory, value, sp);
+            *pc += 1;
+            return 11;
+        }
+        case 0xD5: { //PUSH D
+            uint16_t value = (reg->D << 8) | reg->E;
+            push_16(memory, value, sp);
+            *pc += 1;
+            return 11;
+        }
+        case 0xE5: { //PUSH H
+            uint16_t value = (reg->H << 8) | reg->L;
+            push_16(memory, value, sp);
+            *pc += 1;
+            return 11;
+        }
+        case 0xF5: { //PUSH PSW
+            uint8_t status_val = 0;
+            status_val |= status->C;
+            status_val |= 0x1 << 1;
+            status_val |= status->P << 2;
+            status_val |= 0x0 << 3;
+            status_val |= status->A << 4;
+            status_val |= 0 << 5;
+            status_val |= status->Z << 6;
+            status_val |= status->S << 7;
+            uint16_t value = (reg->A << 8) | status_val;
+            push_16(memory, value, sp);
+            *pc += 1;
+            return 11;
+        }
+
+
+        //ADI opcodes
+        case 0xC6:
+            *pc += 1;
+            add(mem_read(memory, *pc), 0, pc, reg, status);
+            return 7;
+        
+        
+        //ACI opcodes
+        case 0xCE:
+            *pc += 1;
+            add(mem_read(memory, *pc), status->C, pc, reg, status);
+            return 7;
+        
+        
+        //SUI opcodes
+        case 0xD6:
+            *pc += 1;
+            sub(mem_read(memory, *pc), 0, pc, reg, status);
+            return 7;
+
+
+        //SBI opcodes
+        case 0xDE:
+            *pc += 1;
+            sub(mem_read(memory, *pc), status->C, pc, reg, status);
+            return 7;
+        
+        
+        //ANI opcodes
+        case 0xE6:
+            *pc += 1;
+            and(mem_read(memory, *pc), status, reg, pc);
+            return 7;
+        
+        
+        //XRI opcodes
+        case 0xEE:  
+            *pc += 1;
+            xor(mem_read(memory, *pc), status, reg, pc);
+            return 7;
+
+            
+        //ORI opcodes
+        case 0xF6:  
+            *pc += 1;
+            or(mem_read(memory, *pc), status, reg, pc);
+            return 7;
+
+
+        //CPI opcodes
+        case 0xFE:  
+            *pc += 1;
+            cmp(mem_read(memory, *pc), status, reg, pc);
+            return 7;
+        
+    
+        //RST opcodes
+        case 0xC7: case 0xCF: case 0xD7: case 0xDF:
+        case 0xE7: case 0xEF: case 0xF7: case 0xFF:
+            push_16(memory, *pc + 1, sp);
+            *pc = opcode & 0x38;
+            return 11;
+        
+        
+        //RZ opcodes
+        case 0xC8:
+            *pc += 1;
+            if (status->Z != 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            return 5;
+
+
+        //RC opcodes
+        case 0xD8:
+            *pc += 1;
+            if (status->C != 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            return 5;
+
+            
+        //RPE opcodes
+        case 0xE8:
+            *pc += 1;
+            if (status->P != 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            return 5;
+
+
+        //RM opcodes
+        case 0xF8:
+            *pc += 1;
+            if (status->S != 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            return 5;
+        
+
+        //RET opcodes
+        case 0xC9: case 0xD9:
+            *pc = pop_16(memory, sp);
+            return 10;
+
+
+        //JZ opcodes
+        case 0xCA:
+        if (status->Z != 0) {
+            *pc = fetch_16(memory, *pc);
+            return 10;
+        }
+        *pc += 3;
+        return 10;
+
+
+        //JC opcodes
+        case 0xDA:
+        if (status->C != 0) {
+            *pc = fetch_16(memory, *pc);
+            return 10;
+        }
+        *pc += 3;
+        return 10;
+
+        
+        //JPE opcodes
+        case 0xEA:
+        if (status->P != 0) {
+            *pc = fetch_16(memory, *pc);
+            return 10;
+        }
+        *pc += 3;
+        return 10;
+
+
+        //JM opcodes
+        case 0xFA:
+        if (status->S != 0) {
+            *pc = fetch_16(memory, *pc);
+            return 10;
+        }
+        *pc += 3;
+        return 10;
+
+
+        //CZ opcodes
+        case 0xCC:
+            *pc += 3;
+            if (status->Z != 0) {
+                push_16(memory, *pc, sp);
+                *pc = fetch_16(memory, *pc - 3); 
+                return 17;
+            }
+            return 11;
+
+
+        //CC opcodes
+        case 0xDC:
+            *pc += 3;
+            if (status->C != 0) {
+                push_16(memory, *pc, sp);
+                *pc = fetch_16(memory, *pc - 3); 
+                return 17;
+            }
+            return 11;
+
+
+        //CPE opcodes
+        case 0xEC:
+            *pc += 3;
+            if (status->P != 0) {
+                push_16(memory, *pc, sp);
+                *pc = fetch_16(memory, *pc - 3); 
+                return 17;
+            }
+            return 11;
+
+        
+        //CM opcodes
+        case 0xFC:
+            *pc += 3;
+            if (status->S != 0) {
+                push_16(memory, *pc, sp);
+                *pc = fetch_16(memory, *pc - 3); 
+                return 17;
+            }
+            return 11;
+
+
+        //CALL opcodes
+        case 0xCD: case 0xDD: case 0xED: case 0xFD:
+            *pc += 3;
+            push_16(memory, *pc, sp);
+            *pc = fetch_16(memory, *pc - 3);
+            return 17;
+        
+        
+        //XCHG opcodes
+        case 0xEB: {
+            uint8_t hold_h = reg->H;
+            uint8_t hold_l = reg->L;
+            reg->H = reg->D;
+            reg->L = reg->E;
+            reg->D = hold_h;
+            reg->E = hold_l;
+            *pc += 1;
+            return 4;
+        }
+
+
+        //IN opcodes
+        case 0xDB:
+            switch(mem_read(memory, *pc + 1)) {
+                case 0x01:
+                    reg->A = ports->in1;
+                    break;
+                
+                case 0x02:
+                    reg->A = ports->in2;
+                    break;
+                
+                case 0x03:
+                    reg->A = (ports->out4 >> (8 - ports->out2)) & 0xFF;
+                    break;
+
+            }
+            *pc += 2;
+            return 10;
+            
 
         default:
             printf("Unimplemented opcode %02X at %04X\n", opcode, *pc);

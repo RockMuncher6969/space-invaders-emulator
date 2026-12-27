@@ -18,6 +18,7 @@ typedef struct status_s {
     uint8_t P;
     uint8_t C;
     uint8_t halted;
+    uint8_t interrupt;
 } status_t;
 
 typedef struct port_s {
