@@ -4,6 +4,11 @@
 
 #include "types.h"
 
+/**
+ * @brief Checks the number of bits switched on, and returns based on whether they are odd or even
+ * @param num The number to check
+ * @return int: 1 for even, 0 for odd
+ */
 static int check_parity(uint8_t num) {
     int count = 0;
     for (int i = 0; i < 8; i++) {
@@ -13,23 +18,75 @@ static int check_parity(uint8_t num) {
     return count % 2 == 0;
 }
 
+/**
+ * @brief Writes a value to memory at a given location
+ * @param memory The memory to write to
+ * @param location The location in memory
+ * @param value The value to write
+ * @return void
+ */
 static void mem_write(uint8_t* memory, uint16_t location, uint8_t value) {
     if (location <= 0x1FFF) { return; }
     if (location >= 0x4000) { location = 0x2000 | (location & 0x1FFF); }
     memory[location] = value;
 }
 
+/**
+ * @brief Reads memory at a given location, and wraps if specified location is too large
+ * @param memory The memory to read from
+ * @param location The location in memory
+ * @return uint8_t: The value read
+ */
 static uint8_t mem_read(uint8_t* memory, uint16_t location) {
     if (location >= 0x4000) { location = 0x2000 | (location & 0x1FFF); }
     return memory[location];
 }
 
+/**
+ * @brief Returns a 16 bit value from memory in little endian order
+ * e.g. If the bytes being read are 08 and 5F, it will return 5F08
+ * @param memory The memory to read from
+ * @param pc The program counter
+ * @return uint16_t: The 16 bit value
+ */
 static uint16_t fetch_16(uint8_t* memory, uint16_t pc) {
     uint8_t low = mem_read(memory, pc + 1);
     uint8_t high = mem_read(memory, pc + 2);
     return (high << 8) | low;
 }
 
+/**
+ * @brief Pushes a 16 bit value to the stack, and decreases the stack pointer by two bytes
+ * @param memory The memory to write to
+ * @param value The value to push
+ * @param sp The stack pointer
+ * @return void
+ */
+static void push_16(uint8_t* memory, uint16_t value, uint16_t* sp) {
+    *sp -= 2;
+    mem_write(memory, *sp + 1, (value >> 8));
+    mem_write(memory, *sp, (value & 0xFF));
+}
+
+/**
+ * @brief Pops a 16 bit value from the stack and increases the stack pointer by two bytes
+ * @param memory The memory to read from
+ * @param sp The stack pointer
+ * @return uint16_t: The 16 bit value
+ */
+static uint16_t pop_16(uint8_t* memory, uint16_t* sp) {
+    uint8_t low = mem_read(memory, *sp);
+    uint8_t high = mem_read(memory, *sp+1);
+    *sp += 2;
+    return (high << 8) | low;
+}
+
+/**
+ * @brief Opcode that increments a value
+ * @param value The value to increment
+ * @param status The status to set
+ * @return void
+ */
 static void inr(uint8_t* value, status_t* status) {
     *value += 1;
     status->S = (*value & 0x80) != 0;
@@ -38,6 +95,12 @@ static void inr(uint8_t* value, status_t* status) {
     status->P = check_parity(*value);
 }
 
+/**
+ * @brief Opcode that decrements a value
+ * @param value The value to decrement
+ * @param status The status to set
+ * @return void
+ */
 static void dcr(uint8_t* value, status_t* status) {
     *value -= 1;
     status->S = (*value & 0x80) != 0;
@@ -46,12 +109,27 @@ static void dcr(uint8_t* value, status_t* status) {
     status->P = check_parity(*value);
 }
 
+/**
+ * @brief Opcode that moves the value of src into dest
+ * @param dest The destination value
+ * @param src The source value
+ * @param pc The program counter
+ * @return int: The number of clock cycles
+ */
 static int mov(uint8_t* dest, uint8_t src, uint16_t* pc) {
     *dest = src;
     *pc += 1;
     return 5;
 }
 
+/**
+ * @brief Opcode helper specifically for MOV M,X, that moves a value into a location in memory
+ * @param memory The memory to write into
+ * @param src The value to write to memory
+ * @param reg The list of registers
+ * @param pc The program counter
+ * @return int: The number of clock cycles
+ */
 static int mov_m(uint8_t* memory, uint8_t src, registers_t* reg, uint16_t* pc) {
     uint16_t addr = (reg->H << 8) | reg->L;
     mem_write(memory, addr, src);
@@ -59,6 +137,15 @@ static int mov_m(uint8_t* memory, uint8_t src, registers_t* reg, uint16_t* pc) {
     return 7;
 }
 
+/**
+ * @brief Opcode that adds register A with a value and a carry, and sets a status depending on the result
+ * @param value The value to compare with
+ * @param carry The carry value
+ * @param pc The program counter
+ * @param reg The list of registers
+ * @param status The status to set
+ * @return int: The number of clock cycles
+ */
 static int add(uint8_t value, uint8_t carry, uint16_t* pc, registers_t* reg, status_t* status) {
     uint16_t result = reg->A + value + carry;
     status->A = ((reg->A & 0x0F) + (value & 0x0F) + carry) > 0x0F;
@@ -71,6 +158,15 @@ static int add(uint8_t value, uint8_t carry, uint16_t* pc, registers_t* reg, sta
     return 4;
 }
 
+/**
+ * @brief Opcode that subtracts register A with a value and a borrow, and sets a status depending on the result
+ * @param value The value to compare with
+ * @param borrow The borrow value
+ * @param pc The program counter
+ * @param reg The list of registers
+ * @param status The status to set
+ * @return int: The number of clock cycles
+ */
 static int sub(uint8_t value, uint8_t borrow, uint16_t* pc, registers_t* reg, status_t* status) {
     uint16_t result = reg->A - value - borrow;
     status->A = (reg->A & 0x0F) >= (value & 0x0F) + borrow;
@@ -83,6 +179,14 @@ static int sub(uint8_t value, uint8_t borrow, uint16_t* pc, registers_t* reg, st
     return 4;
 }
 
+/**
+ * @brief Opcode that and's register A with a value and sets the status based on the result
+ * @param value The value to compare with
+ * @param status The status to set
+ * @param reg The list of registers
+ * @param pc The program counter
+ * @return int: The number of clock cycles
+ */
 static int ana(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     status->A = ((reg->A | value) & 0x08) != 0;
     reg->A &= value;
@@ -94,6 +198,14 @@ static int ana(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
     return 4;
 }
 
+/**
+ * @brief Opcode that xor's register A with a value and sets the status based on the result
+ * @param value The value to compare with
+ * @param status The status to set
+ * @param reg The list of registers
+ * @param pc The program counter
+ * @return int: The number of clock cycles
+ */
 static int xra(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     reg->A ^= value;
     status->S = (reg->A & 0x80) != 0;
@@ -105,6 +217,14 @@ static int xra(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
     return 4;
 }
 
+/**
+ * @brief Opcode that or's register A with a value and sets the status based on the result
+ * @param value The value to compare with
+ * @param status The status to set
+ * @param reg The list of registers
+ * @param pc The program counter
+ * @return int: The number of clock cycles
+ */
 static int ora(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     reg->A |= value;
     status->S = (reg->A & 0x80) != 0;
@@ -116,6 +236,14 @@ static int ora(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
     return 4;
 }
 
+/**
+ * @brief Opcode that compares a value with the A register and sets the status depending on the result
+ * @param value The value to compare with
+ * @param Status The status to set
+ * @param reg The list of registers
+ * @param pc The program counter
+ * @return int: The number of clock cycles
+ */
 static int cmp(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) {
     uint8_t comparison = reg->A - value;
     status->S = (comparison & 0x80) != 0;
@@ -127,6 +255,15 @@ static int cmp(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
     return 4;
 }
 
+/**
+ * @brief Read the program counter, run an opcode, and increase the program counter
+ * @param memory The memory to read from
+ * @param pc The program counter
+ * @param sp The stack pointer
+ * @param reg The list of registers
+ * @param status The different flags and the halted variable
+ * @return int: The number of cycles an opcode takes
+ */
 int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, status_t* status) {
     if (status->halted == 1) { return 4; }
 
@@ -771,6 +908,133 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             cmp(mem_read(memory, addr), status, reg, pc);
             return 7;
         }
+
+
+        //RNZ opcodes
+        case 0xC0:
+            if (status->Z == 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            *pc += 1;
+            return 5;
+
+
+        //RNC opcodes
+        case 0xD0:
+            if (status->C == 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            *pc += 1;
+            return 5;
+        
+
+        //RPO opcodes
+        case 0xE0:
+            if (status->P == 0) {
+                *pc = pop_16(memory, sp);
+                return 11;
+            }
+            *pc += 1;
+            return 5;
+        
+
+        //RP opcodes
+        case 0xF0:
+        if (status->S == 0) {
+            *pc = pop_16(memory, sp);
+            return 11;
+        }
+        *pc += 1;
+        return 5;
+
+
+        //POP opcodes
+        case 0xC1: { //POP B
+            uint16_t value = pop_16(memory, sp);
+            reg->B = value >> 8;
+            reg->C = value & 0xFF;
+            *pc += 1;
+            return 10;
+        }
+        case 0xD1: { //POP D
+            uint16_t value = pop_16(memory, sp);
+            reg->D = value >> 8;
+            reg->E = value & 0xFF;
+            *pc += 1;
+            return 10;
+        }
+        case 0xE1: { //POP H
+            uint16_t value = pop_16(memory, sp);
+            reg->H = value >> 8;
+            reg->L = value & 0xFF;
+            *pc += 1;
+            return 10;
+        }
+        case 0xF1: { //POP PSW
+            uint16_t value = pop_16(memory, sp);
+            reg->A = value >> 8;
+            status->S = (value >> 7) & 1;
+            status->Z = (value >> 6) & 1;
+            status->A = (value >> 4) & 1;
+            status->P = (value >> 2) & 1;
+            status->C = value & 1;
+            *pc += 1;
+            return 10;
+        }
+
+
+        //JNZ opcodes
+        case 0xC2:
+            if (status->Z == 0) {
+                *pc = fetch_16(memory, *pc);
+                return 10;
+            }
+            *pc += 3;
+            return 10;
+
+            
+        //JNC opcodes
+        case 0xD2:
+            if (status->C == 0) {
+                *pc = fetch_16(memory, *pc);
+                return 10;
+            }
+            *pc += 3;
+            return 10;
+
+
+        //JPO opcodes
+        case 0xE2:
+            if (status->P == 0) {
+                *pc = fetch_16(memory, *pc);
+                return 10;
+            }
+            *pc += 3;
+            return 10;
+
+
+        //JP opcodes
+        case 0xF2:
+            if (status->S == 0) {
+                *pc = fetch_16(memory, *pc);
+                return 10;
+            }
+            *pc += 3;
+            return 10;
+
+
+        //JMP opcodes
+        case 0xC3: case 0xCB:
+            *pc = fetch_16(memory, *pc);
+            return 10;
+
+        
+        //OUT opcodes
+        case 0xD3:
+
+
 
         default:
             printf("Unimplemented opcode %02X at %04X\n", opcode, *pc);

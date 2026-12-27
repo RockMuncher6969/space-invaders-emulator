@@ -19,3 +19,12 @@ typedef struct status_s {
     uint8_t C;
     uint8_t halted;
 } status_t;
+
+typedef struct port_s {
+    uint16_t out4;
+    uint8_t out2;
+    uint8_t out3;
+    uint8_t out5;
+    uint8_t in1;
+    uint8_t in2;
+} port_t;

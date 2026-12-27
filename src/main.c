@@ -32,6 +32,8 @@ int main(void) {
     uint16_t pc = 0;
     uint16_t sp = 0;
     status_t status = {0};
+    port_t ports = {0};
+    ports.in1 = 0x08; //Bit 3 of in1 is always 1
 
     FILE* file = fopen("invaders/invaders.h", "rb");
     uint16_t file_size = 0;
