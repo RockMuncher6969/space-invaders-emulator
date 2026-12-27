@@ -1,8 +1,12 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 #include "types.h"
+#include "opcodes.h"
+
+static bool test_mode = false;
 
 /**
  * @brief Checks the number of bits switched on, and returns based on whether they are odd or even
@@ -26,8 +30,8 @@ static int check_parity(uint8_t num) {
  * @return void
  */
 static void mem_write(uint8_t* memory, uint16_t location, uint8_t value) {
-    if (location <= 0x1FFF) { return; }
-    if (location >= 0x4000) { location = 0x2000 | (location & 0x1FFF); }
+    if (location <= 0x1FFF && !test_mode) { return; }
+    if (location >= 0x4000 && !test_mode) { location = 0x2000 | (location & 0x1FFF); }
     memory[location] = value;
 }
 
@@ -38,7 +42,7 @@ static void mem_write(uint8_t* memory, uint16_t location, uint8_t value) {
  * @return uint8_t: The value read
  */
 static uint8_t mem_read(uint8_t* memory, uint16_t location) {
-    if (location >= 0x4000) { location = 0x2000 | (location & 0x1FFF); }
+    if (location >= 0x4000 && !test_mode) { location = 0x2000 | (location & 0x1FFF); }
     return memory[location];
 }
 
@@ -253,6 +257,16 @@ static int cmp(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
     status->C = reg->A < value;
     *pc += 1;
     return 4;
+}
+
+int interrupt(uint8_t* memory, uint16_t* pc, uint16_t* sp, status_t* status, uint16_t vector) {
+    if (status->interrupt == 0) { return 0; }
+
+    status->interrupt = 0;
+    status->halted = 0;
+    push_16(memory, *pc, sp);
+    *pc = vector;
+    return 11;
 }
 
 /**
