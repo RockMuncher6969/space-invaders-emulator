@@ -4,7 +4,7 @@
 
 #include "SDL3/SDL.h"
 #include "types.h"
-#include "opcodes.h"
+#include "i8080.h"
 
 static void load_space_invaders(uint8_t* memory, SDL_Window* window, SDL_Renderer* renderer) {
     FILE* file = fopen("invaders/invaders.h", "rb");
@@ -83,6 +83,33 @@ static inline void load_test(uint8_t* memory, SDL_Window* window, SDL_Renderer* 
     exit(1);
 }
 
+static void render(SDL_Renderer* renderer, SDL_Texture* texture, uint8_t* memory) {
+    uint32_t pixels [256 * 224];
+
+    for (int i = 0; i < 256 * 224; i++) {
+        int on = (memory[0x2400 + i / 8] >> (i % 8)) & 1;
+        pixels[i] = on ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    SDL_UpdateTexture(texture, NULL, pixels, 256 * sizeof(uint32_t));
+
+    SDL_SetRenderDrawColor(renderer, 0,0,0,0);
+    SDL_RenderClear(renderer);
+    SDL_FRect dest_rect = { -32,32, 512,448 };
+    SDL_RenderTextureRotated(renderer, texture, NULL, &dest_rect, -90.0f, NULL, SDL_FLIP_NONE);
+    SDL_RenderPresent(renderer);
+}
+
+static void input(port_t* ports) {
+    const bool* keys = SDL_GetKeyboardState(NULL);
+    if (keys[SDL_SCANCODE_C]) { ports->in1 |= 0x01; } //Add credit
+    if (keys[SDL_SCANCODE_2]) { ports->in1 |= 0x01 << 1; } //2P start
+    if (keys[SDL_SCANCODE_1]) { ports->in1 |= 0x01 << 2; } //1P start
+    if (keys[SDL_SCANCODE_SPACE]) { ports->in1 |= 0x01 << 4; ports->in2 |= 0x01 << 4; } //Shoot
+    if (keys[SDL_SCANCODE_A]) { ports->in1 |= 0x01 << 5; ports->in2 |= 0x01 << 5; } //Left
+    if (keys[SDL_SCANCODE_D]) { ports->in1 |= 0x01 << 6; ports->in2 |= 0x01 << 6; } //Right
+}
+
 int main(void) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         perror("Failed to initialize SDL3");
@@ -110,7 +137,6 @@ int main(void) {
     uint16_t sp = 0;
     status_t status = {0};
     port_t ports = {0};
-    ports.in1 = 0x08; //Bit 3 of in1 is always 1
 
     load_space_invaders(memory, window, renderer);
     //load_test(memory, window, renderer, &pc);
@@ -120,9 +146,8 @@ int main(void) {
     double refresh = 0.0f;
     const double clock_speed = 2000.0f * 1000.0f;
 
-SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
-                                         SDL_TEXTUREACCESS_STREAMING, 256, 224);
-SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+    SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 256, 224);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 
     SDL_Event event;
     while (true) {
@@ -139,6 +164,10 @@ SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 
         refresh += delta_time;
         if (refresh >= 1.0f/60.0f) {
+            ports.in1 = 0x08; //Bit 3 of in1 is always 1
+            ports.in2 = 0x00;
+            input(&ports);
+
             uint32_t max_cycles = clock_speed / 60.0f;
             uint32_t cycles = 0;
             while (cycles < max_cycles / 2) {
@@ -152,16 +181,12 @@ SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
             cycles += interrupt(memory, &pc, &sp, &status, 0x10);
 
             refresh -= 1.0f/60.0f;
-            SDL_SetRenderDrawColor(renderer, 0,0,0,255);
-            SDL_RenderClear(renderer);
-
             render(renderer, texture, memory);
-
-            SDL_RenderPresent(renderer);
         }
     }
 
     quit:
+    SDL_DestroyTexture(texture);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

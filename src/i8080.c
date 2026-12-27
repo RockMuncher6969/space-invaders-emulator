@@ -4,7 +4,7 @@
 #include <stdbool.h>
 
 #include "types.h"
-#include "opcodes.h"
+#include "i8080.h"
 
 static bool test_mode = false;
 
