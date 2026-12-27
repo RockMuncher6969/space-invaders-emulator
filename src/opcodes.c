@@ -1397,7 +1397,18 @@ int read_pc(uint8_t* memory, uint16_t* pc, uint16_t* sp, registers_t* reg, statu
             }
             *pc += 2;
             return 10;
+
+        
+        //PCHL opcodes
+        case 0xE9:
+            *pc = (reg->H << 8) | reg->L;
+            return 5;
             
+        
+        case 0xF9:
+            *sp = (reg->H << 8) | reg->L;
+            *pc += 1;
+            return 5;
 
         default:
             printf("Unimplemented opcode %02X at %04X\n", opcode, *pc);
