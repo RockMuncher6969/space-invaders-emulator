@@ -4,7 +4,7 @@ This is my implementation of an Intel8080 emulator that runs Space Invaders, wri
 <img width="552" height="632" alt="image" src="https://github.com/user-attachments/assets/3db4a3c5-e9bf-47ec-b421-099dd1e345a0" />
 
 ## How to compile
-Currently I have only tested compilation with Debian Linux, other operating systems may not work
+Currently I have only tested compilation with Debian Linux and Windows 11, other operating systems may not work
 1. Clone this repository
 2. mkdir build
 3. cd build
@@ -19,6 +19,8 @@ Once compiled simply double click the executable or in terminal
 navigate to the directory with the executable and type:
 
 ./space-invaders
+
+If you are on windows make sure SDL3.dll and SDL3_mixer.dll are in the executable's directory
 
 ## How to play
 C - Insert coin<br>
