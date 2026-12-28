@@ -19,3 +19,11 @@ Once compiled simply double click the executable or in terminal
 navigate to the directory with the executable and type:
 
 ./space-invaders
+
+## How to play
+C - Insert coin<br>
+A - Move left<br>
+D - Move right<br>
+SPACE - Shoot<br>
+1 - 1 Player<br>
+2 - 2 Player<br>
