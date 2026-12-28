@@ -18,7 +18,12 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(SDL3 SDL3_mixer)
 
-add_executable(${CMAKE_PROJECT_NAME} ${CMAKE_SOURCE_DIR}/src/main.c ${CMAKE_SOURCE_DIR}/src/i8080.c)
+add_executable(
+    ${CMAKE_PROJECT_NAME}
+    ${CMAKE_SOURCE_DIR}/src/main.c
+    ${CMAKE_SOURCE_DIR}/src/i8080.c
+    ${CMAKE_SOURCE_DIR}/src/sound.c
+    )
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE SDL3::SDL3 SDL3_mixer::SDL3_mixer)
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/include/unix)
 

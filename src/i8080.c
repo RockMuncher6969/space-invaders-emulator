@@ -259,6 +259,16 @@ static int cmp(uint8_t value, status_t* status, registers_t* reg, uint16_t* pc) 
     return 4;
 }
 
+/**
+ * @brief Used to handle the interrupt logic present in the i8080
+ * should be called twice per frame
+ * @param memory The memory to read from
+ * @param pc The program counter
+ * @param sp The stack pointer
+ * @param status The status struct
+ * @param vector The location for pc to jump to
+ * @return int: The number of cycles the interrupt takes
+ */
 int interrupt(uint8_t* memory, uint16_t* pc, uint16_t* sp, status_t* status, uint16_t vector) {
     if (status->interrupt == 0) { return 0; }
 
