@@ -1,10 +1,81 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #include "SDL3/SDL.h"
+#include "SDL3_mixer/SDL_mixer.h"
 #include "types.h"
 #include "i8080.h"
+
+typedef struct sfx_s {
+    MIX_Track* ufo_move_track;
+    SDL_PropertiesID ufo_move_properties;
+
+    MIX_Audio* ufo_move_sfx;
+    MIX_Audio* shoot_sfx;
+    MIX_Audio* ship_destroy_sfx;
+    MIX_Audio* invader_kill_sfx;
+    MIX_Audio* move4_sfx;
+    MIX_Audio* move3_sfx;
+    MIX_Audio* move2_sfx;
+    MIX_Audio* move1_sfx;
+    MIX_Audio* ufo_destroy_sfx;
+    MIX_Audio* life_sfx;
+
+    bool ufo_move_enabled;
+    bool shoot_enabled;
+    bool ship_destroy_enabled;
+    bool invader_kill_enabled;
+    bool move4_enabled;
+    bool move3_enabled;
+    bool move2_enabled;
+    bool move1_enabled;
+    bool ufo_destroy_enabled;
+    bool life_enabled;
+} sfx_t;
+
+void init_sfx(sfx_t* sfx, MIX_Mixer* mixer) {
+    sfx->ufo_move_sfx = MIX_LoadAudio(mixer, "sfx/0.wav", false);
+    sfx->ufo_move_track = MIX_CreateTrack(mixer);
+    MIX_SetTrackAudio(sfx->ufo_move_track, sfx->ufo_move_sfx);
+    sfx->ufo_move_properties = SDL_CreateProperties();
+    SDL_SetNumberProperty(sfx->ufo_move_properties, MIX_PROP_PLAY_LOOPS_NUMBER, -1);
+
+    sfx->shoot_sfx = MIX_LoadAudio(mixer, "sfx/1.wav", false);
+    sfx->ship_destroy_sfx = MIX_LoadAudio(mixer, "sfx/2.wav", false);
+    sfx->invader_kill_sfx = MIX_LoadAudio(mixer, "sfx/3.wav", false);
+    sfx->move4_sfx = MIX_LoadAudio(mixer, "sfx/4.wav", false);
+    sfx->move3_sfx = MIX_LoadAudio(mixer, "sfx/5.wav", false);
+    sfx->move2_sfx = MIX_LoadAudio(mixer, "sfx/6.wav", false);
+    sfx->move1_sfx = MIX_LoadAudio(mixer, "sfx/7.wav", false);
+    sfx->ufo_destroy_sfx = MIX_LoadAudio(mixer, "sfx/8.wav", false);
+    sfx->life_sfx = MIX_LoadAudio(mixer, "sfx/9.wav", false);
+
+    sfx->ufo_move_enabled = false;
+    sfx->shoot_enabled = false;
+    sfx->ship_destroy_enabled = false;
+    sfx->invader_kill_enabled = false;
+    sfx->move4_enabled = false;
+    sfx->move3_enabled = false;
+    sfx->move2_enabled = false;
+    sfx->move1_enabled = false;
+    sfx->ufo_destroy_enabled = false;
+    sfx->life_enabled = false;
+}
+
+void free_sfx(sfx_t* sfx) {
+    MIX_DestroyTrack(sfx->ufo_move_track);
+    MIX_DestroyAudio(sfx->shoot_sfx);
+    MIX_DestroyAudio(sfx->ship_destroy_sfx);
+    MIX_DestroyAudio(sfx->invader_kill_sfx);
+    MIX_DestroyAudio(sfx->move4_sfx);
+    MIX_DestroyAudio(sfx->move3_sfx);
+    MIX_DestroyAudio(sfx->move2_sfx);
+    MIX_DestroyAudio(sfx->move1_sfx);
+    MIX_DestroyAudio(sfx->ufo_destroy_sfx);
+    MIX_DestroyAudio(sfx->life_sfx);
+}
 
 static void load_space_invaders(uint8_t* memory, SDL_Window* window, SDL_Renderer* renderer) {
     FILE* file = fopen("invaders/invaders.h", "rb");
@@ -110,6 +181,39 @@ static void input(port_t* ports) {
     if (keys[SDL_SCANCODE_D]) { ports->in1 |= 0x01 << 6; ports->in2 |= 0x01 << 6; } //Right
 }
 
+static void sound_check(uint8_t port, uint8_t bit, MIX_Audio* audio, bool* sound_enabled, MIX_Mixer* mixer) {
+    if ((port >> bit) & 0x01) {
+        if (!*sound_enabled) {
+            *sound_enabled = true;
+            MIX_PlayAudio(mixer, audio);
+        }
+    } else {
+        *sound_enabled = false;
+    }
+}
+
+static void sound(port_t* ports, sfx_t* sfx, MIX_Mixer* mixer) {
+    if ((ports->out3) & 0x01) {
+        if (!sfx->ufo_move_enabled) {
+            sfx->ufo_move_enabled = true;
+            MIX_PlayTrack(sfx->ufo_move_track, sfx->ufo_move_properties);
+        }
+    } else {
+        sfx->ufo_move_enabled = false;
+        MIX_StopTrack(sfx->ufo_move_track, 0);
+    }
+
+    sound_check(ports->out3, 1, sfx->shoot_sfx, &sfx->shoot_enabled, mixer);
+    sound_check(ports->out3, 2, sfx->ship_destroy_sfx, &sfx->ship_destroy_enabled, mixer);
+    sound_check(ports->out3, 3, sfx->invader_kill_sfx, &sfx->invader_kill_enabled, mixer);
+    sound_check(ports->out3, 4, sfx->life_sfx, &sfx->life_enabled, mixer);
+    sound_check(ports->out5, 0, sfx->move1_sfx, &sfx->move1_enabled, mixer);
+    sound_check(ports->out5, 1, sfx->move2_sfx, &sfx->move2_enabled, mixer);
+    sound_check(ports->out5, 2, sfx->move3_sfx, &sfx->move3_enabled, mixer);
+    sound_check(ports->out5, 3, sfx->move4_sfx, &sfx->move4_enabled, mixer);
+    sound_check(ports->out5, 4, sfx->ufo_destroy_sfx, &sfx->ufo_destroy_enabled, mixer);
+}
+
 int main(void) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         perror("Failed to initialize SDL3");
@@ -130,6 +234,19 @@ int main(void) {
         SDL_Quit();
         return 1;
     }
+
+    if (!MIX_Init()) {
+        perror("Failed to initialize SDL3_mixer");
+        return 1;
+    }
+
+    MIX_Mixer* mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
+    if (mixer == NULL) {
+        perror("Mixer failed to load");
+        return 1;
+    }
+    sfx_t sfx;
+    init_sfx(&sfx, mixer);
 
     uint8_t memory[UINT16_MAX + 1] = {0};
     registers_t reg = {0};
@@ -167,6 +284,7 @@ int main(void) {
             ports.in1 = 0x08; //Bit 3 of in1 is always 1
             ports.in2 = 0x00;
             input(&ports);
+            sound(&ports, &sfx, mixer);
 
             uint32_t max_cycles = clock_speed / 60.0f;
             uint32_t cycles = 0;
@@ -186,6 +304,8 @@ int main(void) {
     }
 
     quit:
+    free_sfx(&sfx);
+    MIX_DestroyMixer(mixer);
     SDL_DestroyTexture(texture);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
